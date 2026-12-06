@@ -24,7 +24,9 @@ log = logging.getLogger("bot")
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 # любой OpenAI-совместимый провайдер: LLM_* или старые PROXYAPI_* переменные
-PROXYAPI_KEY = os.getenv("LLM_API_KEY") or os.environ["PROXYAPI_KEY"]
+PROXYAPI_KEY = os.getenv("LLM_API_KEY") or os.getenv("PROXYAPI_KEY")
+if not PROXYAPI_KEY:
+    raise SystemExit("нет ключа модели: пропиши LLM_API_KEY (и LLM_BASE_URL, MODEL) в env")
 BASE_URL = os.getenv("LLM_BASE_URL") or os.getenv("PROXYAPI_BASE_URL") or "https://api.proxyapi.ru/openrouter/v1"
 MODEL = os.getenv("MODEL", "google/gemini-2.5-flash-lite")
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x}
