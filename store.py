@@ -26,11 +26,11 @@ class Store:
     def __init__(self, path: str | None = None):
         self.path = Path(path or os.getenv("DATA_PATH", "data.json"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.data = {"codes": {}, "chats": {}}
+        self.data = {}
         if self.path.exists():
             self.data = json.loads(self.path.read_text(encoding="utf-8"))
-            self.data.setdefault("codes", {})
-            self.data.setdefault("chats", {})
+        for k in ("codes", "chats", "users", "life"):
+            self.data.setdefault(k, {})
 
     def save(self) -> None:
         fd, tmp = tempfile.mkstemp(dir=str(self.path.parent), suffix=".tmp")
@@ -82,6 +82,43 @@ class Store:
     def deactivate(self, chat_id: int) -> None:
         self.data["chats"].pop(str(chat_id), None)
         self.save()
+
+    # ---- люди и симпатия ----
+    def user(self, uid: int, name: str | None = None) -> dict:
+        u = self.data["users"].setdefault(str(uid), {"name": name or "кто-то", "aff": 0})
+        if name:
+            u["name"] = name
+        return u
+
+    def add_aff(self, uid: int, delta: int, day: str | None = None, cap: int | None = None) -> int:
+        """Меняет симпатию. Если задан cap — плюс за день не больше cap (минусы без лимита)."""
+        u = self.user(uid)
+        if cap is not None and delta > 0 and day:
+            if u.get("aff_day") != day:
+                u["aff_day"], u["aff_today"] = day, 0
+            delta = max(0, min(delta, cap - u["aff_today"]))
+            u["aff_today"] += delta
+        u["aff"] = u.get("aff", 0) + delta
+        self.save()
+        return delta
+
+    def remember_member(self, chat_id: int, uid: int) -> None:
+        c = self.chat(chat_id)
+        if c is None:
+            return
+        members = c.setdefault("members", [])
+        if uid not in members:
+            members.append(uid)
+            self.save()
+
+    def top(self, chat_id: int, n: int = 10) -> list[tuple[str, int]]:
+        c = self.chat(chat_id) or {}
+        rows = []
+        for uid in c.get("members", []):
+            u = self.data["users"].get(str(uid))
+            if u:
+                rows.append((u["name"], u.get("aff", 0)))
+        return sorted(rows, key=lambda x: -x[1])[:n]
 
 
 class ChatHist(deque):

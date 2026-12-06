@@ -1,0 +1,8 @@
+.env
+env.txt
+data.json
+memory.json
+codes.txt
+*.tmp
+*.bad
+__pycache__/
