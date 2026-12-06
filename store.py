@@ -24,7 +24,8 @@ def make_code() -> str:
 
 class Store:
     def __init__(self, path: str | None = None):
-        self.path = Path(path or os.getenv("DATA_PATH", "data.json"))
+        default = Path(os.getenv("DATA_DIR", ".")) / "data.json"  # Bothost даёт постоянную папку в DATA_DIR
+        self.path = Path(path or os.getenv("DATA_PATH") or default)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.data = {}
         if self.path.exists():
