@@ -23,8 +23,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("bot")
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-PROXYAPI_KEY = os.environ["PROXYAPI_KEY"]
-BASE_URL = os.getenv("PROXYAPI_BASE_URL", "https://api.proxyapi.ru/openrouter/v1")
+# любой OpenAI-совместимый провайдер: LLM_* или старые PROXYAPI_* переменные
+PROXYAPI_KEY = os.getenv("LLM_API_KEY") or os.environ["PROXYAPI_KEY"]
+BASE_URL = os.getenv("LLM_BASE_URL") or os.getenv("PROXYAPI_BASE_URL") or "https://api.proxyapi.ru/openrouter/v1"
 MODEL = os.getenv("MODEL", "google/gemini-2.5-flash-lite")
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x}
 BOT_NAME = os.getenv("BOT_NAME", "Мидзуки")
@@ -814,7 +815,7 @@ async def main():
     global ME
     bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=None))
     ME = await bot.get_me()
-    log.info("started as @%s, model %s", ME.username, MODEL)
+    log.info("started as @%s, model %s via %s", ME.username, MODEL, BASE_URL)
     try:
         await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
     except Exception as e:
