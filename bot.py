@@ -617,6 +617,7 @@ async def cmd_quiz(m: Message):
         return
     quiz = {"q": q, "a": answers, "shown": d["a"][0]}
     quizzes[cid] = quiz
+    history[cid].append(("assistant", f"[ты устроила викторину] {q}"))
     await m.answer(f"🎯 викторина от мидзуки ({topic})\n\n{q}\n\nу вас {QUIZ_SECONDS} сек. +15 к симпатии первому")
     bg(quiz_timeout(m.bot, cid, quiz))
 
@@ -629,6 +630,7 @@ async def quiz_timeout(bot: Bot, cid: int, quiz: dict) -> None:
     await asyncio.sleep(QUIZ_SECONDS)
     if quizzes.get(cid) is quiz:
         quizzes.pop(cid, None)
+        history[cid].append(("assistant", f"[викторина] никто не угадал, ответ: {quiz['shown']}"))
         await bot.send_message(cid, f"время вышло, никто не знает. ответ: {quiz['shown']}. позорище")
 
 
@@ -639,9 +641,13 @@ async def check_quiz(m: Message, text: str) -> bool:
     t = norm(text)
     ok = any(t == a or (len(a) >= 4 and re.search(rf"\b{re.escape(a)}\b", t)) for a in quiz["a"])
     if not ok:
-        return False
+        # короткий ответ во время викторины = попытка ответить; длинный текст — обычное сообщение
+        if len(t.split()) <= 3 and (m.chat.type == "private" or is_mentioned(m, text) or random.random() < 0.3):
+            await m.reply(random.choice(["мимо", "неа", "холодно", "не-а, думай ещё", "мдаа, нет", "даже близко нет"]))
+        return len(t.split()) <= 3
     quizzes.pop(m.chat.id, None)
     store.add_aff(m.from_user.id, 15)
+    history[m.chat.id].append(("assistant", f"[викторина] {uname(m)} угадал: {quiz['shown']}"))
     phrase = random.choice(["ну надо же, умный", "правильно. не ожидала", "угадал, наверное", "ладно, засчитано"])
     await m.reply(f"✅ {phrase}. ответ: {quiz['shown']}\n+15 к симпатии, {uname(m)}")
     return True
@@ -711,7 +717,7 @@ async def on_message(m: Message):
         store.remember_member(chat.id, m.from_user.id)
 
     if await check_quiz(m, text):
-        history[chat.id].append(("user", f"{name}: {text}"))
+        history[chat.id].append(("user", text if chat.type == "private" else f"{name}: {text}"))
         return
 
     history[chat.id].append(("user", text if chat.type == "private" else f"{name}: {text}"))
